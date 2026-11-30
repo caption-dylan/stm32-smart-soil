@@ -208,7 +208,7 @@ int main(void)
     uint16_t raw;
 
     if (soil_adc_read(&raw)) {
-        const bool pump_on = raw > SOIL_PUMP_THRESHOLD;
+        const bool pump_on = raw <= SOIL_PUMP_THRESHOLD;
         pump_set_running(pump_on);
         // 按 ADC 参考电压 3300 mV 估算。raw 本身不依赖这个估算值。
         uint32_t millivolts = ((uint32_t)raw * 3300U + 2047U) / 4095U;

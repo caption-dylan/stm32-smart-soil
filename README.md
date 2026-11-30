@@ -11,7 +11,7 @@
 - USART1_TX（PA9）以 115200 baud、8N1 输出原始 ADC 数值和按 3.3 V 参考电压估算的模拟电压；ADC 超时时输出错误日志。
 - 保留自编写的 SG90 舵机驱动（PA6 / TIM3_CH1，50 Hz PWM），当前主程序中的舵机演示已注释，不会主动驱动舵机。
 
-- 新增 PB0/PB1 双输入 H 桥水泵控制：ADC 原始值大于 2000 启动，小于等于 2000 停止；采集超时停止。详见 [水泵模块接线与验收](docs/pump-control.md)。
+- 新增 PB0/PB1 双输入 H 桥水泵控制：ADC 原始值大于 2000 停止，小于等于 2000 启动；采集超时停止。详见 [水泵模块接线与验收](docs/pump-control.md)。
 
 当前没有温度采集、相对湿度百分比自动标定、普通继电器驱动、显示屏或网络上传功能。
 
@@ -89,6 +89,9 @@ stm32-smart-soil/
 │   └── stm32cubemx/CMakeLists.txt
 ├── CMakeLists.txt
 ├── CMakePresets.json
+├── build-debug.sh               # Debug 编译
+├── build-release.sh             # Release 编译
+├── flash.sh                     # OpenOCD 烧录及校验
 ├── STM32F407xx_FLASH.ld
 ├── startup_stm32f407xx.s
 ├── stm32-smart-soil.ioc
@@ -104,9 +107,10 @@ ADC 和 USART 的寄存器实现位于 `main.c` 的 USER CODE 区块，SG90 驱�
 ```bash
 git clone https://github.com/caption-dylan/stm32-smart-soil.git
 cd stm32-smart-soil
-cmake --preset Debug
-cmake --build --preset Debug
+./build-debug.sh
 ```
+
+脚本会检查 CMake、Ninja 和 ARM GCC/G++，执行现有 CMake preset 的配置与编译；失败时返回非零退出码。也可直接执行 `cmake --preset Debug` 和 `cmake --build --preset Debug`。
 
 Debug 构建产物：
 
@@ -118,8 +122,7 @@ build/Debug/stm32-smart-soil.map
 Release 构建：
 
 ```bash
-cmake --preset Release
-cmake --build --preset Release
+./build-release.sh
 ```
 
 Release 固件位于 `build/Release/stm32-smart-soil.elf`。
@@ -136,12 +139,25 @@ VS Code 中选择 Debug CMake preset 和对应 Build preset。仓库忽略 .vsco
 
 ## 6. 烧录与调试
 
-ST-LINK 接好 SWD 后，在项目根目录执行（以 OpenOCD 的 ST-LINK 和 STM32F4 配置为例）：
+ST-LINK 接好 SWD，断开水泵及驱动供电后，在项目根目录执行：
 
 ```bash
-openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
-  -c "adapter speed 1800; program build/Debug/stm32-smart-soil.elf verify reset exit"
+# 先编译，再烧录已有固件；默认 Debug、100 kHz
+./build-debug.sh
+./flash.sh
+
+# Release
+./build-release.sh
+./flash.sh Release
+
+# 指定 SWD 频率（kHz）
+./flash.sh Debug 1800
+
+# NRST 正确连接后，可选复位下连接
+CONNECT_UNDER_RESET=1 ./flash.sh Debug 100
 ```
+
+烧录脚本检查 ELF 是否存在且非空，默认采用此前连接成功的 100 kHz，在同一次 OpenOCD 会话完成 init、reset halt、恢复指定频率、Flash 写入、校验、reset run 与退出。只烧录选定的已有产物，不自动编译、不执行全片擦除、不自动重试；烧录前请先运行对应编译脚本，避免使用旧固件。脚本以可执行权限提交，亦可用 `sh ./flash.sh Debug`。SWD USB 连接不稳定时请排查硬件，脚本不能保证修复 USB 或 SWD 故障。
 
 如需 GDB 调试，在第一个终端启动：
 
@@ -198,8 +214,8 @@ python -m serial.tools.miniterm /dev/cu.usbserial-XXXX 115200
 
 ```text
 BOOT: USART1 PA9 OK
-soil_raw=3101, aout=2499 mV, pump=ON
-soil_raw=1406, aout=1133 mV, pump=OFF
+soil_raw=3101, aout=2499 mV, pump=OFF
+soil_raw=1406, aout=1133 mV, pump=ON
 ```
 
 ADC 转换超时时会输出 `soil ADC timeout, pump=OFF`。若打开串口时已经启动，可按开发板复位键重新查看启动日志。
