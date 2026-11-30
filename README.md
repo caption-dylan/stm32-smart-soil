@@ -11,7 +11,9 @@
 - USART1_TX（PA9）以 115200 baud、8N1 输出原始 ADC 数值和按 3.3 V 参考电压估算的模拟电压；ADC 超时时输出错误日志。
 - 保留自编写的 SG90 舵机驱动（PA6 / TIM3_CH1，50 Hz PWM），当前主程序中的舵机演示已注释，不会主动驱动舵机。
 
-当前没有温度采集、相对湿度百分比自动标定、继电器、水泵自动控制、显示屏或网络上传功能。后续可在完成土壤湿度采样与标定后逐步扩展。
+- 新增 PB0/PB1 双输入 H 桥水泵控制：ADC 原始值大于 2500 启动，小于等于 2500 或采集超时停止。详见 [水泵模块接线与验收](docs/pump-control.md)。
+
+当前没有温度采集、相对湿度百分比自动标定、普通继电器驱动、显示屏或网络上传功能。
 
 ## 2. 硬件与接线
 
@@ -74,10 +76,13 @@ openocd --version
 stm32-smart-soil/
 ├── Core/
 │   ├── Inc/
-│   │   └── sg90.h
+│   │   ├── sg90.h
+│   │   └── pump.h
 │   └── Src/
 │       ├── main.c                # ADC、USART、采集循环
-│       └── sg90.c                # 保留的舵机寄存器驱动
+│       ├── sg90.c                # 保留的舵机寄存器驱动
+│       └── pump.c                # 双输入 H 桥 GPIO 驱动
+├── docs/pump-control.md          # 水泵接线与验收
 ├── Drivers/                      # STM32 HAL / CMSIS
 ├── cmake/
 │   ├── gcc-arm-none-eabi.cmake   # ARM GCC 工具链
@@ -193,11 +198,11 @@ python -m serial.tools.miniterm /dev/cu.usbserial-XXXX 115200
 
 ```text
 BOOT: USART1 PA9 OK
-soil_raw=3101, aout=2499 mV
-soil_raw=1406, aout=1133 mV
+soil_raw=3101, aout=2499 mV, pump=ON
+soil_raw=1406, aout=1133 mV, pump=OFF
 ```
 
-ADC 转换超时时会输出 `soil ADC timeout`。若打开串口时已经启动，可按开发板复位键重新查看启动日志。
+ADC 转换超时时会输出 `soil ADC timeout, pump=OFF`。若打开串口时已经启动，可按开发板复位键重新查看启动日志。
 
 ## 8. 土壤湿度标定
 
@@ -235,6 +240,6 @@ relative_moisture = 100 × (raw - dry_raw) / (wet_raw - dry_raw)
 
 - 将土壤 ADC 采集和串口模块从 main.c 拆分为独立驱动。
 - 添加干湿两点标定、相对湿度输出和传感器异常检测。
-- 在确认温度传感器、水泵及驱动电路后，再实现温湿度监测与自动浇水。
+- 确认温度传感器后扩展温度采集，并完善缺水、运行超时等保护，再用于自动浇水。
 
-以上后续功能尚未实现；当前工程以土壤湿度采集和串口监测为主。
+以上后续功能尚未实现；当前工程以土壤湿度采集、串口监测及基础水泵阈值控制为主。
