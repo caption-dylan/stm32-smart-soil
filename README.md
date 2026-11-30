@@ -11,7 +11,7 @@
 - USART1_TX（PA9）以 115200 baud、8N1 输出原始 ADC 数值和按 3.3 V 参考电压估算的模拟电压；ADC 超时时输出错误日志。
 - 保留自编写的 SG90 舵机驱动（PA6 / TIM3_CH1，50 Hz PWM），当前主程序中的舵机演示已注释，不会主动驱动舵机。
 
-- 新增 PB0/PB1 双输入 H 桥水泵控制：ADC 原始值大于 2000 停止，小于等于 2000 启动；采集超时停止。详见 [水泵模块接线与验收](docs/pump-control.md)。
+- 新增 PB0/PB1 双输入 H 桥水泵控制：ADC 原始值大于 2000 启动，小于等于 2000 停止；采集超时停止。详见 [水泵模块接线与验收](docs/pump-control.md)。
 
 当前没有温度采集、相对湿度百分比自动标定、普通继电器驱动、显示屏或网络上传功能。
 
@@ -198,8 +198,8 @@ python -m serial.tools.miniterm /dev/cu.usbserial-XXXX 115200
 
 ```text
 BOOT: USART1 PA9 OK
-soil_raw=3101, aout=2499 mV, pump=OFF
-soil_raw=1406, aout=1133 mV, pump=ON
+soil_raw=3101, aout=2499 mV, pump=ON
+soil_raw=1406, aout=1133 mV, pump=OFF
 ```
 
 ADC 转换超时时会输出 `soil ADC timeout, pump=OFF`。若打开串口时已经启动，可按开发板复位键重新查看启动日志。
