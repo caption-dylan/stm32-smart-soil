@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "sg90.h"
+#include "pump.h"
 #include <stdio.h>
 #include <stdbool.h>
 
@@ -34,6 +35,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define SOIL_PUMP_THRESHOLD 2000U
 
 /* USER CODE END PD */
 
@@ -163,6 +165,7 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
+  pump_init(); // 默认停止，先于系统时钟配置和 ADC 采样
 
   /* USER CODE END Init */
 
@@ -205,15 +208,18 @@ int main(void)
     uint16_t raw;
 
     if (soil_adc_read(&raw)) {
+        const bool pump_on = raw <= SOIL_PUMP_THRESHOLD;
+        pump_set_running(pump_on);
         // 按 ADC 参考电压 3300 mV 估算。raw 本身不依赖这个估算值。
         uint32_t millivolts = ((uint32_t)raw * 3300U + 2047U) / 4095U;
 
-        char line[64];
-        snprintf(line, sizeof(line), "soil_raw=%u, aout=%lu mV\r\n",
-                (unsigned)raw, (unsigned long)millivolts);
+        char line[96];
+        snprintf(line, sizeof(line), "soil_raw=%u, aout=%lu mV, pump=%s\r\n",
+                (unsigned)raw, (unsigned long)millivolts, pump_on ? "ON" : "OFF");
         monitor_uart_write(line);
     } else {
-        monitor_uart_write("soil ADC timeout\r\n");
+        pump_set_running(false);
+        monitor_uart_write("soil ADC timeout, pump=OFF\r\n");
     }
 
     HAL_Delay(500);
@@ -274,6 +280,7 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
+  pump_set_running(false);
   __disable_irq();
   while (1)
   {
